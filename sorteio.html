@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>🎡 Quem começa? - Amigo Secreto</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="natal.css" rel="stylesheet">
+  <style>
+    /* ---- roleta ---- */
+    #roleta-wrap {
+      position: relative;
+      width: min(360px, 90vw);
+      height: min(360px, 90vw);
+      margin: 0 auto;
+    }
+    #roleta-canvas { border-radius: 50%; display: block; box-shadow: 0 0 0 6px var(--natal-dourado), 0 8px 32px rgba(0,0,0,.5); }
+    #ponteiro {
+      position: absolute;
+      top: 50%;
+      right: -18px;
+      transform: translateY(-50%);
+      width: 0;
+      height: 0;
+      border-top: 18px solid transparent;
+      border-bottom: 18px solid transparent;
+      border-right: 36px solid var(--natal-dourado);
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,.5));
+    }
+    #centro {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%,-50%);
+      width: 36px; height: 36px;
+      background: var(--natal-dourado);
+      border-radius: 50%;
+      border: 3px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,.4);
+    }
+
+    /* ---- tela do vencedor ---- */
+    #tela-resultado { display: none; background: transparent !important; border: none !important; box-shadow: none !important; }
+    #ash-wrap {
+      position: relative;
+      width: min(280px, 75vw);
+      margin: 0 auto 1rem;
+    }
+
+    /* balão de fala */
+    .balao {
+      position: absolute;
+      top: 10px; right: -10px;
+      background: #fff;
+      color: #111;
+      border-radius: 1rem;
+      padding: .55rem .9rem;
+      font-weight: 700;
+      font-size: .85rem;
+      box-shadow: 0 4px 12px rgba(0,0,0,.25);
+      border: 2px solid #333;
+      max-width: 160px;
+      line-height: 1.3;
+      animation: surgir .5s ease-out;
+    }
+    .balao::after {
+      content: '';
+      position: absolute;
+      bottom: -12px; left: 20px;
+      border: 6px solid transparent;
+      border-top-color: #333;
+    }
+    .balao::before {
+      content: '';
+      position: absolute;
+      bottom: -9px; left: 21px;
+      border: 5px solid transparent;
+      border-top-color: #fff;
+      z-index: 1;
+    }
+
+    .nome-vencedor {
+      font-family: Georgia, serif;
+      font-size: clamp(2rem, 10vw, 3.5rem);
+      font-weight: 800;
+      color: var(--natal-dourado);
+      text-shadow: 0 2px 10px rgba(0,0,0,.5);
+      animation: surgir .6s ease-out;
+    }
+    @keyframes surgir { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    /* estrelinhas */
+    .estrelinhas { font-size: 1.6rem; letter-spacing: .4rem; animation: surgir .8s ease-out; }
+  </style>
+</head>
+<body>
+  <canvas id="neve"></canvas>
+  <div class="luzes"></div>
+  <header class="px-3 pt-3 pb-1 cabecalho">
+    <h1 class="titulo-pequeno mb-0">🎄 Amigo Secreto</h1>
+  </header>
+  <main class="container py-4" style="max-width: 560px;">
+
+    <!-- tela da roleta -->
+    <section id="tela-roleta" class="cartao p-4 text-center">
+      <h2 class="h4 mb-1" style="color:var(--natal-vermelho);font-family:Georgia,serif;">🎡 Quem começa?</h2>
+      <p class="text-secondary small mb-3">A roleta escolhe quem abre o link primeiro.</p>
+
+      <div id="aviso-vazio" class="alert alert-warning d-none mb-3">
+        Nenhum participante cadastrado. Adicione participantes em
+        <a href="cadastro.html">cadastro.html</a> primeiro.
+      </div>
+
+      <div id="roleta-wrap" class="mb-4">
+        <canvas id="roleta-canvas"></canvas>
+        <div id="ponteiro"></div>
+        <div id="centro"></div>
+      </div>
+
+      <button id="btn-iniciar" type="button" class="btn btn-sortear w-100" disabled>
+        🎰 Iniciar roleta
+      </button>
+    </section>
+
+    <!-- tela do resultado -->
+    <section id="tela-resultado" class="text-center py-3">
+      <div id="ash-wrap">
+        <img src="Ash_OS.jpeg" alt="Ash Ketchum apontando" style="width:100%;height:auto;object-fit:contain;mix-blend-mode:multiply;filter:contrast(1.1) saturate(1.2);">
+        <!-- balão de fala -->
+        <div class="balao" id="balao-fala">Eu escolho você!</div>
+      </div>
+
+      <div class="estrelinhas mb-2">⭐🌟⭐</div>
+      <div class="nome-vencedor mb-2" id="nome-vencedor"></div>
+      <p class="fw-semibold mb-4" id="msg-vencedor" style="color:#fff;background:var(--natal-verde);display:inline-block;padding:.35rem .9rem;border-radius:.6rem;box-shadow:0 2px 8px rgba(0,0,0,.4);"></p>
+
+      <button id="btn-voltar" type="button" class="btn btn-natal btn-lg px-5">🔄 Girar de novo</button>
+    </section>
+
+  </main>
+  <footer class="text-center small pb-4">Feliz Natal! 🎅✨</footer>
+
+  <script src="storage.js"></script>
+  <script src="neve.js"></script>
+  <script>
+  (function () {
+    const $ = (id) => document.getElementById(id);
+    const canvas = $('roleta-canvas');
+    const ctx = canvas.getContext('2d');
+
+    // cores alternadas da roleta
+    const CORES = ['#b3001b','#0b6b3a','#d4a017','#1a3a7a','#8b0000','#145a32','#b7860b','#154360'];
+
+    let participantes = [];
+    let angulo = 0;
+    let girando = false;
+
+    function init() {
+      participantes = Dados.participantes();
+      const wrap = $('roleta-wrap');
+      const size = wrap.offsetWidth;
+      canvas.width = size;
+      canvas.height = size;
+      if (!participantes.length) {
+        $('aviso-vazio').classList.remove('d-none');
+        $('btn-iniciar').disabled = true;
+      } else {
+        $('aviso-vazio').classList.add('d-none');
+        $('btn-iniciar').disabled = false;
+      }
+      desenhar(angulo);
+    }
+
+    function desenhar(rot) {
+      const n = participantes.length;
+      if (!n) return;
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const r = cx - 4;
+      const fatia = (Math.PI * 2) / n;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < n; i++) {
+        const ini = rot + i * fatia;
+        const fim = ini + fatia;
+
+        // fatia colorida
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, ini, fim);
+        ctx.closePath();
+        ctx.fillStyle = CORES[i % CORES.length];
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,.25)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // texto
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(ini + fatia / 2);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#fff';
+        ctx.font = `bold ${Math.max(11, Math.min(16, 200 / n))}px Segoe UI, sans-serif`;
+        ctx.shadowColor = 'rgba(0,0,0,.6)';
+        ctx.shadowBlur = 4;
+        // limita tamanho do nome
+        const nome = participantes[i].length > 14 ? participantes[i].slice(0, 13) + '…' : participantes[i];
+        ctx.fillText(nome, r - 10, 5);
+        ctx.restore();
+      }
+
+      // círculo central decorativo
+      ctx.beginPath();
+      ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+      ctx.fillStyle = 'var(--natal-dourado, #f5c542)';
+      ctx.fill();
+    }
+
+    function idxNoponteiro(rot) {
+      // O ponteiro aponta para o ângulo 0 (direita).
+      // Descobrimos qual fatia está ali normalizando rot para [0, 2π).
+      const n = participantes.length;
+      const fatia = (Math.PI * 2) / n;
+      // ângulo da roleta normalizado positivo
+      const norm = ((rot % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      // o ponteiro está em 0; para achar qual fatia cobre o ângulo 0 no
+      // referencial da roleta, calculamos quanto falta para 2π
+      const anguloNoCanvas = (Math.PI * 2 - norm) % (Math.PI * 2);
+      return Math.floor(anguloNoCanvas / fatia) % n;
+    }
+
+    function sortear() {
+      if (girando || !participantes.length) return;
+      girando = true;
+      $('btn-iniciar').disabled = true;
+
+      const n = participantes.length;
+      const fatia = (Math.PI * 2) / n;
+
+      // índice aleatório desejado
+      const idx = Math.floor(Math.random() * n);
+
+      // ângulo exato onde o CENTRO da fatia idx fica em 0 (ponteiro)
+      // fatia i ocupa [i*fatia, (i+1)*fatia] no referencial da roleta (rot=0)
+      // o centro da fatia i está em (i + 0.5) * fatia
+      // queremos que esse ponto apareça em 0 no canvas, logo:
+      //   rot + (i + 0.5) * fatia ≡ 0  (mod 2π)
+      //   rot ≡ -(i + 0.5) * fatia     (mod 2π)
+      const centroDaFatia = (idx + 0.5) * fatia;
+      // ângulo final normalizado positivo (a roleta gira no sentido positivo)
+      const anguloFinalBase = (Math.PI * 2 - centroDaFatia % (Math.PI * 2)) % (Math.PI * 2);
+
+      // voltas completas a adicionar (mínimo 6, máximo 10)
+      const voltas = 6 + Math.random() * 4;
+      // ângulo final absoluto: parte do angulo atual e chega em anguloFinalBase + voltas
+      // Garante que o ângulo só cresce (sentido horário da animação)
+      const anguloAtualNorm = ((angulo % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      let delta = anguloFinalBase - anguloAtualNorm;
+      if (delta <= 0) delta += Math.PI * 2; // garante pelo menos 1 volta parcial
+      const totalRad = voltas * Math.PI * 2 + delta;
+
+      const duracao = 4000 + Math.random() * 1500;
+      const inicio = performance.now();
+      const anguloInicio = angulo;
+
+      function easeOut(t) { return 1 - Math.pow(1 - t, 4); }
+
+      function frame(agora) {
+        const t = Math.min((agora - inicio) / duracao, 1);
+        angulo = anguloInicio + totalRad * easeOut(t);
+        desenhar(angulo);
+        if (t < 1) { requestAnimationFrame(frame); return; }
+
+        // recalcula o vencedor direto do ângulo final — fonte da verdade
+        const vencedor = participantes[idxNoponteiro(angulo)];
+        girando = false;
+        mostrarVencedor(vencedor);
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    function mostrarVencedor(nome) {
+      $('nome-vencedor').textContent = nome;
+      $('msg-vencedor').textContent = nome + ', você começa a brincadeira! 🎄';
+      $('balao-fala').textContent = nome + ', eu escolho você!';
+      $('tela-roleta').style.display = 'none';
+      $('tela-resultado').style.display = 'block';
+    }
+
+    $('btn-iniciar').addEventListener('click', sortear);
+    $('btn-voltar').addEventListener('click', () => {
+      $('tela-resultado').style.display = 'none';
+      $('tela-roleta').style.display = 'block';
+      $('btn-iniciar').disabled = false;
+      init();
+    });
+
+    window.addEventListener('resize', init);
+    init();
+  })();
+  </script>
+</body>
+</html>
